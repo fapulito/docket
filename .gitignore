@@ -28,3 +28,6 @@ Thumbs.db
 .env
 bobsessions/
 pytest-of-fapul/
+
+*.db-shm 
+*.db-wal

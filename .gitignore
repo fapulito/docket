@@ -24,3 +24,5 @@ Thumbs.db
 # editor
 .vscode/
 *.swp
+
+.env

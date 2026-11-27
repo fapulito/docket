@@ -1,0 +1,62 @@
+{
+  "id": "fixture-lease-excerpt-001",
+  "object": "chat.completion",
+  "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "tc_1",
+            "type": "function",
+            "function": {
+              "name": "record_document_summary",
+              "arguments": "{\"summary\": \"Residential lease agreement excerpt for Apartment 4B at 142 Birchwood Drive, Springfield, IL. Monthly rent of $1,350 is due on the 1st with a $75 late fee after the 5th. The lease runs from February 1, 2027 to January 31, 2028, with a vacate-notice deadline of December 1, 2027.\", \"doc_type\": \"lease\", \"sender\": \"Greenfield Property Management LLC\", \"doc_date\": \"February 1, 2027\"}"
+            }
+          },
+          {
+            "id": "tc_2",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Monthly rent due\", \"counterparty\": \"Greenfield Property Management LLC\", \"due_date_text\": \"1st of each month\", \"amount\": \"$1,350.00\", \"action_required\": \"Pay monthly rent of $1,350.00 by the 1st of each month.\", \"source_quote\": \"Monthly rent is $1,350.00, due on the 1st of each month.\"}"
+            }
+          },
+          {
+            "id": "tc_3",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Late fee threshold\", \"counterparty\": \"Greenfield Property Management LLC\", \"due_date_text\": \"5th of the month\", \"amount\": \"$75.00\", \"action_required\": \"Pay rent before the 5th of the month to avoid a $75.00 late fee.\", \"source_quote\": \"Rent not received by the\\n5th of the month will incur a late fee of $75.00.\"}"
+            }
+          },
+          {
+            "id": "tc_4",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Lease end date / deposit return deadline\", \"counterparty\": \"Greenfield Property Management LLC\", \"due_date_text\": \"January 31, 2028\", \"action_required\": \"Vacate premises; deposit return expected within 21 days of January 31, 2028.\", \"source_quote\": \"expires on January 31, 2028\"}"
+            }
+          },
+          {
+            "id": "tc_5",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Vacate notice deadline\", \"counterparty\": \"Greenfield Property Management LLC\", \"due_date_text\": \"December 1, 2027\", \"action_required\": \"Provide written notice of intent to vacate no later than December 1, 2027 to avoid automatic renewal.\", \"source_quote\": \"must provide written notice of intent to vacate no later than December 1, 2027\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 520,
+    "completion_tokens": 310,
+    "total_tokens": 830
+  }
+}

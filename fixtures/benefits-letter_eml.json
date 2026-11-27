@@ -1,0 +1,46 @@
+{
+  "id": "fixture-benefits-letter-001",
+  "object": "chat.completion",
+  "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "tc_1",
+            "type": "function",
+            "function": {
+              "name": "record_document_summary",
+              "arguments": "{\"summary\": \"Annual benefits recertification notice from the City of Springfield HR Department. Jordan Kimura must recertify employee benefits by March 31, 2027 by submitting form HR-22, proof of dependents, and an updated beneficiary form. Appeals must be filed by February 28, 2027. Failure to recertify results in disenrollment effective April 1, 2027.\", \"doc_type\": \"benefits_letter\", \"sender\": \"benefits@springfield-hr.gov\", \"doc_date\": \"January 31, 2027\"}"
+            }
+          },
+          {
+            "id": "tc_2",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Benefits recertification deadline\", \"counterparty\": \"City of Springfield — Human Resources Department\", \"due_date_text\": \"March 31, 2027\", \"action_required\": \"Complete benefits recertification by March 31, 2027: submit form HR-22, proof of dependents, and updated beneficiary designation form.\", \"source_quote\": \"You must complete recertification by March 31, 2027.\"}"
+            }
+          },
+          {
+            "id": "tc_3",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Benefits appeal filing deadline\", \"counterparty\": \"City of Springfield — Human Resources Department\", \"due_date_text\": \"February 28, 2027\", \"action_required\": \"File a written appeal with the HR Benefits Office by February 28, 2027 if you believe this notice was sent in error.\", \"source_quote\": \"you must file a written appeal with the HR\\nBenefits Office no later than February 28, 2027\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 560,
+    "completion_tokens": 290,
+    "total_tokens": 850
+  }
+}

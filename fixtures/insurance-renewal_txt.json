@@ -1,0 +1,46 @@
+{
+  "id": "fixture-insurance-renewal-001",
+  "object": "chat.completion",
+  "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "tc_1",
+            "type": "function",
+            "function": {
+              "name": "record_document_summary",
+              "arguments": "{\"summary\": \"Homeowners insurance renewal notice for policy HO-7712-884-2027 from Lakeview Mutual Insurance. The policy expires April 30, 2027 and auto-renews unless the policyholder opts out by April 15, 2027. Annual premium is $1,104.00 due by April 30, 2027.\", \"doc_type\": \"insurance_renewal\", \"sender\": \"Lakeview Mutual Insurance Company\", \"doc_date\": \"February 1, 2027\"}"
+            }
+          },
+          {
+            "id": "tc_2",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Premium payment due / policy renewal\", \"counterparty\": \"Lakeview Mutual Insurance Company\", \"due_date_text\": \"April 30, 2027\", \"amount\": \"$1,104.00\", \"action_required\": \"Pay annual premium of $1,104.00 in full by April 30, 2027, or arrange quarterly installments starting April 30, 2027.\", \"source_quote\": \"Renewed premium: $1,104.00 per year, payable in full by April 30, 2027.\"}"
+            }
+          },
+          {
+            "id": "tc_3",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Auto-renew opt-out deadline\", \"counterparty\": \"Lakeview Mutual Insurance Company\", \"due_date_text\": \"April 15, 2027\", \"action_required\": \"Submit written opt-out notice to Lakeview Mutual Insurance Company by April 15, 2027 if you do not wish to renew.\", \"source_quote\": \"you must notify Lakeview Mutual Insurance Company in\\nwriting no later than April 15, 2027\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 540,
+    "completion_tokens": 270,
+    "total_tokens": 810
+  }
+}

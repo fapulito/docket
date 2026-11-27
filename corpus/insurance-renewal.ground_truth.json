@@ -1,0 +1,18 @@
+{
+  "document": "insurance-renewal.txt",
+  "obligations": [
+    {
+      "title": "Premium due / policy renewal",
+      "due_date": "2027-04-30",
+      "due_date_raw_contains": "April 30, 2027",
+      "amount": "$1,104.00",
+      "source_quote_contains": "April 30, 2027"
+    },
+    {
+      "title": "Opt-out deadline",
+      "due_date": "2027-04-15",
+      "due_date_raw_contains": "April 15, 2027",
+      "source_quote_contains": "April 15, 2027"
+    }
+  ]
+}

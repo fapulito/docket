@@ -1,0 +1,17 @@
+{
+  "document": "hearing-notice.txt",
+  "obligations": [
+    {
+      "title": "Written response deadline",
+      "due_date": "2027-03-01",
+      "due_date_raw_contains": "March 1, 2027",
+      "source_quote_contains": "March 1, 2027"
+    },
+    {
+      "title": "Hearing date",
+      "due_date": "2027-03-15",
+      "due_date_raw_contains": "March 15, 2027",
+      "source_quote_contains": "March 15, 2027"
+    }
+  ]
+}

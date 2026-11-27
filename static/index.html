@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Docket — Deadline Ledger</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    background: #f7f8fa;
+    color: #1f2328;
+  }
+
+  /* ── header / cost meter ─────────────────────────────────────────── */
+  header {
+    background: #1f2328;
+    color: #e6edf3;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  header h1 { font-size: 18px; letter-spacing: .5px; }
+  header h1 span { color: #3b82d4; }
+
+  .cost-meter {
+    display: flex;
+    gap: 20px;
+    font-size: 12px;
+    color: #8b949e;
+  }
+  .cost-meter .metric { display: flex; flex-direction: column; align-items: flex-end; }
+  .cost-meter .metric .value { font-size: 15px; font-weight: 600; color: #e6edf3; }
+  .cost-meter .metric .label { font-size: 11px; }
+
+  /* ── main layout ─────────────────────────────────────────────────── */
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+  /* ── upload card ─────────────────────────────────────────────────── */
+  .upload-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .upload-card label { font-weight: 600; }
+  .upload-card input[type=file] { flex: 1; min-width: 200px; }
+  .btn {
+    background: #3b82d4;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 18px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .btn.secondary { background: #57606a; }
+  #upload-status { font-size: 13px; color: #57606a; }
+
+  /* ── section header ──────────────────────────────────────────────── */
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .section-header h2 { font-size: 15px; font-weight: 700; }
+  .section-header small { color: #57606a; font-size: 12px; }
+
+  /* ── ledger table ────────────────────────────────────────────────── */
+  .ledger-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  th {
+    background: #f7f8fa;
+    text-align: left;
+    padding: 8px 12px;
+    font-weight: 600;
+    border-bottom: 1px solid #e5e7eb;
+    white-space: nowrap;
+  }
+  td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #f0f1f3;
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  /* overdue */
+  tr.overdue td { background: #fff5f5; }
+  tr.overdue .due-date { color: #cf222e; font-weight: 700; }
+
+  /* needs-review */
+  tr.needs-review .due-date { color: #9a6700; font-style: italic; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+  }
+  .badge.overdue   { background: #ffebe9; color: #cf222e; }
+  .badge.review    { background: #fff8c5; color: #9a6700; }
+  .badge.ok        { background: #dafbe1; color: #1a7f37; }
+
+  /* source quote popover */
+  .quote-btn {
+    background: none;
+    border: 1px solid #d0d7de;
+    border-radius: 4px;
+    padding: 1px 7px;
+    font-size: 11px;
+    cursor: pointer;
+    color: #57606a;
+  }
+  .quote-btn:hover { background: #f7f8fa; }
+
+  /* ── modal ───────────────────────────────────────────────────────── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 10px;
+    padding: 24px 28px;
+    max-width: 540px;
+    width: 90%;
+    box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    position: relative;
+  }
+  .modal h3 { font-size: 14px; margin-bottom: 10px; color: #57606a; }
+  .modal blockquote {
+    font-style: italic;
+    border-left: 3px solid #3b82d4;
+    padding-left: 12px;
+    color: #1f2328;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    font-size: 13px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .modal-close {
+    position: absolute; top: 12px; right: 16px;
+    background: none; border: none; font-size: 20px; cursor: pointer; color: #57606a;
+  }
+
+  /* ── empty state ─────────────────────────────────────────────────── */
+  .empty {
+    text-align: center;
+    padding: 48px 16px;
+    color: #57606a;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+  }
+  .empty p { margin-top: 8px; font-size: 13px; }
+
+  /* ── loader ──────────────────────────────────────────────────────── */
+  .spinner { display: inline-block; width: 14px; height: 14px;
+    border: 2px solid #d0d7de; border-top-color: #3b82d4;
+    border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Dock<span>et</span></h1>
+  <div class="cost-meter" id="cost-meter">
+    <div class="metric"><span class="value" id="cm-tokens">—</span><span class="label">Total tokens</span></div>
+    <div class="metric"><span class="value" id="cm-total">—</span><span class="label">Total cost</span></div>
+    <div class="metric"><span class="value" id="cm-live">—</span><span class="label">Live spend</span></div>
+    <div class="metric"><span class="value" id="cm-per-doc">—</span><span class="label">Per-doc cost</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="upload-card">
+    <label for="file-input">Drop a document:</label>
+    <input type="file" id="file-input" accept=".pdf,.eml,.txt,.md">
+    <button class="btn" id="upload-btn" onclick="uploadFile()">Ingest</button>
+    <span id="upload-status"></span>
+    <button class="btn secondary" onclick="loadLedger()" style="margin-left:auto">↻ Refresh</button>
+  </div>
+
+  <div class="section-header">
+    <h2>Deadline Ledger</h2>
+    <small id="ledger-meta"></small>
+  </div>
+  <div class="ledger-wrap" id="ledger-wrap">
+    <div class="empty"><strong>No obligations yet.</strong><p>Upload a document to get started.</p></div>
+  </div>
+</main>
+
+<!-- source-quote modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3>Source quote</h3>
+    <blockquote id="modal-quote"></blockquote>
+  </div>
+</div>
+
+<script>
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+async function loadCost() {
+  try {
+    const r = await fetch('/api/cost'); const d = await r.json();
+    const tok = (d.total_input_tokens + d.total_output_tokens).toLocaleString();
+    document.getElementById('cm-tokens').textContent  = tok;
+    document.getElementById('cm-total').textContent   = '$' + (d.total_cost_usd  || 0).toFixed(4);
+    document.getElementById('cm-live').textContent    = '$' + (d.live_cost_usd   || 0).toFixed(4);
+    document.getElementById('cm-per-doc').textContent = d.processed_docs
+      ? '$' + (d.per_doc_cost_usd || 0).toFixed(5) : '—';
+  } catch(e) {}
+}
+
+function fmtDate(iso) {
+  if (!iso) return null;
+  const [y,m,d] = iso.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+
+function isOverdue(iso) {
+  if (!iso) return false;
+  const d = fmtDate(iso); return d < TODAY;
+}
+
+async function loadLedger() {
+  const wrap = document.getElementById('ledger-wrap');
+  wrap.innerHTML = '<div class="empty"><span class="spinner"></span> Loading…</div>';
+  const r = await fetch('/api/obligations');
+  const rows = await r.json();
+  document.getElementById('ledger-meta').textContent =
+    rows.length ? `${rows.length} obligation${rows.length>1?'s':''}` : '';
+
+  if (!rows.length) {
+    wrap.innerHTML = '<div class="empty"><strong>No obligations yet.</strong><p>Upload a document to get started.</p></div>';
+    return;
+  }
+
+  const cols = ['Due date','Title','Action required','Counterparty','Amount','Source','Status','Document'];
+  let html = `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+  for (const ob of rows) {
+    const overdue = isOverdue(ob.due_date);
+    const review  = ob.status === 'needs_review';
+    const cls     = overdue ? 'overdue' : review ? 'needs-review' : '';
+    const badge   = overdue ? '<span class="badge overdue">overdue</span>'
+                  : review  ? '<span class="badge review">review</span>'
+                  :            '<span class="badge ok">ok</span>';
+    const dueDisplay = ob.due_date
+      ? `<span class="due-date">${ob.due_date}</span>`
+      : `<span class="due-date">${ob.due_date_raw || '—'}</span>`;
+    const quoteBtn = ob.source_quote
+      ? `<button class="quote-btn" onclick="showQuote(${JSON.stringify(ob.source_quote)})">view</button>` : '—';
+    html += `<tr class="${cls}">
+      <td>${dueDisplay}</td>
+      <td><strong>${esc(ob.title)}</strong></td>
+      <td>${esc(ob.action_required||'')}</td>
+      <td>${esc(ob.counterparty||'')}</td>
+      <td>${esc(ob.amount||'')}</td>
+      <td>${quoteBtn}</td>
+      <td>${badge}</td>
+      <td style="color:#57606a;font-size:12px">${esc(ob.filename||'')}</td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function showQuote(q) {
+  document.getElementById('modal-quote').textContent = q;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay'))
+    document.getElementById('modal-overlay').classList.remove('open');
+}
+
+async function uploadFile() {
+  const input  = document.getElementById('file-input');
+  const status = document.getElementById('upload-status');
+  const btn    = document.getElementById('upload-btn');
+  if (!input.files.length) { status.textContent = 'Select a file first.'; return; }
+  const fd = new FormData();
+  fd.append('file', input.files[0]);
+  btn.disabled = true;
+  status.innerHTML = '<span class="spinner"></span> Ingesting…';
+  try {
+    const r = await fetch('/api/ingest', { method: 'POST', body: fd });
+    const d = await r.json();
+    if (r.ok) {
+      status.textContent = `✓ doc_id=${d.doc_id}`;
+      input.value = '';
+      await loadLedger(); await loadCost();
+    } else {
+      status.textContent = `Error: ${d.detail || r.statusText}`;
+    }
+  } catch(e) {
+    status.textContent = `Network error: ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Initial load
+loadCost(); loadLedger();
+setInterval(loadCost, 15000);  // refresh cost meter every 15 s
+</script>
+</body>
+</html>

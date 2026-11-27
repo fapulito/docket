@@ -1,0 +1,46 @@
+{
+  "id": "fixture-hearing-notice-001",
+  "object": "chat.completion",
+  "model": "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "tc_1",
+            "type": "function",
+            "function": {
+              "name": "record_document_summary",
+              "arguments": "{\"summary\": \"Administrative hearing notice for case ADM-2027-0441 from the Springfield Zoning Board of Appeals. Hearing is scheduled for March 15, 2027 at 10:00 AM. Any written response must be submitted by March 1, 2027, 14 days before the hearing.\", \"doc_type\": \"court_hearing\", \"sender\": \"Springfield Zoning Board of Appeals\", \"doc_date\": \"January 30, 2027\"}"
+            }
+          },
+          {
+            "id": "tc_2",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Written response deadline\", \"counterparty\": \"Springfield Zoning Board of Appeals\", \"due_date_text\": \"March 1, 2027\", \"action_required\": \"Submit any written response, supporting documents, or continuance requests by March 1, 2027.\", \"source_quote\": \"must be\\nsubmitted no later than March 1, 2027, which is 14 days before the hearing date of\\nMarch 15, 2027\"}"
+            }
+          },
+          {
+            "id": "tc_3",
+            "type": "function",
+            "function": {
+              "name": "record_obligation",
+              "arguments": "{\"title\": \"Administrative hearing date\", \"counterparty\": \"Springfield Zoning Board of Appeals\", \"due_date_text\": \"March 15, 2027\", \"action_required\": \"Appear at the administrative hearing on March 15, 2027 at 10:00 AM at Springfield City Hall, Room 210.\", \"source_quote\": \"Date:   March 15, 2027\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 510,
+    "completion_tokens": 255,
+    "total_tokens": 765
+  }
+}

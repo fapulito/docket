@@ -1,0 +1,18 @@
+{
+  "document": "utility-shutoff.txt",
+  "obligations": [
+    {
+      "title": "Payment deadline (avoid shutoff)",
+      "due_date": "2027-02-12",
+      "due_date_raw_contains": "February 12, 2027",
+      "amount": "$218.47",
+      "source_quote_contains": "February 12, 2027"
+    },
+    {
+      "title": "Utility disconnection date",
+      "due_date": "2027-02-15",
+      "due_date_raw_contains": "February 15, 2027",
+      "source_quote_contains": "February 15, 2027"
+    }
+  ]
+}

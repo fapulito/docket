@@ -1,0 +1,30 @@
+{
+  "document": "lease-excerpt.txt",
+  "obligations": [
+    {
+      "title": "Monthly rent due",
+      "due_date": "2027-02-01",
+      "due_date_raw_contains": "1st of each month",
+      "amount": "$1,350.00",
+      "source_quote_contains": "due on the 1st of each month"
+    },
+    {
+      "title": "Late fee threshold",
+      "due_date_raw_contains": "5th of the month",
+      "amount": "$75.00",
+      "source_quote_contains": "5th of the month"
+    },
+    {
+      "title": "Lease end / deposit return",
+      "due_date": "2028-01-31",
+      "due_date_raw_contains": "January 31, 2028",
+      "source_quote_contains": "January 31, 2028"
+    },
+    {
+      "title": "Vacate notice deadline",
+      "due_date": "2027-12-01",
+      "due_date_raw_contains": "December 1, 2027",
+      "source_quote_contains": "December 1, 2027"
+    }
+  ]
+}

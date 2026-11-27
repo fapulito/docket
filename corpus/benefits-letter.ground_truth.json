@@ -1,0 +1,17 @@
+{
+  "document": "benefits-letter.eml",
+  "obligations": [
+    {
+      "title": "Benefits recertification deadline",
+      "due_date": "2027-03-31",
+      "due_date_raw_contains": "March 31, 2027",
+      "source_quote_contains": "March 31, 2027"
+    },
+    {
+      "title": "Appeal filing deadline",
+      "due_date": "2027-02-28",
+      "due_date_raw_contains": "February 28, 2027",
+      "source_quote_contains": "February 28, 2027"
+    }
+  ]
+}

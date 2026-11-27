@@ -22,6 +22,12 @@
 
 Buried in letters, leases, and notices, the dates that matter — *respond by*, *due on*, *effective* — hide in prose. Miss one and the consequences are real: a lapsed benefit, a defaulted lease, a blown deadline. Existing tools summarize. **Docket extracts, verifies, and keeps receipts.**
 
+
+<p align="center">
+  <img src="screenshot_docket.png" width="900" alt="Docket deadline ledger: obligations extracted from five documents, every row backed by a verified source quote">
+</p>
+
+
 ## ⚙️ How it works
 
 | Step | What happens |
@@ -35,6 +41,7 @@ Buried in letters, leases, and notices, the dates that matter — *respond by*, 
 
 > [!IMPORTANT]
 > **Caught live:** during the Session 4 proof runs, the model hallucinated two insurance quotes that do not exist in the source document. The verifier rejected both. Zero unverified rows were stored in any run — fixture or live. That rejection log is the product working as designed.
+
 
 ## 🚀 Quick start
 

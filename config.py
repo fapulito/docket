@@ -21,7 +21,7 @@ TRACE_PATH  = BASE_DIR / "trace.jsonl"
 
 # ── Ember / Meta Model API ─────────────────────────────────────────────────────
 # Confirm the exact model string at dev.meta.ai before any live run.
-EMBER_MODEL              = os.environ.get("EMBER_MODEL", "meta-llama/Llama-4-Scout-17B-16E-Instruct")
+EMBER_MODEL              = os.environ.get("EMBER_MODEL", "muse-ember-1.0")
 EMBER_BASE_URL           = os.environ.get("EMBER_BASE_URL", "https://api.meta.ai/v1")
 MODEL_API_KEY            = os.environ.get("MODEL_API_KEY", "")
 

@@ -6,6 +6,7 @@ no HTTP calls are made.  In live mode a real httpx call is issued, the
 BudgetGuard is checked first, and the response is recorded in the trace.
 """
 
+import copy
 import json
 import re
 from pathlib import Path
@@ -29,6 +30,11 @@ from tools import TOOLS
 from trace import record_api_call
 
 _guard = BudgetGuard()
+
+# Hard cap on follow-up turns per document in live mode (spend guard).
+# The model may split tool calls across turns (e.g. summary first, then
+# obligations); each turn is a billed call, so the loop must terminate.
+MAX_TOOL_TURNS = 5
 
 
 def _slug(filename: str) -> str:
@@ -90,46 +96,79 @@ def call_ember(
         )
         return response
 
-    # ── live call ─────────────────────────────────────────────────────────────
-    _guard.check()   # raises BudgetExceededError before any HTTP is issued
-
-    messages = [
+    # ── live calls (multi-turn tool loop) ───────────────────────────────────────
+    # The model may split tool calls across turns, so follow up until it stops
+    # calling tools. Every turn is traced and billed separately.
+    messages: list[dict[str, Any]] = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user",   "content": document_text},
     ]
-    payload = {
-        "model":       EMBER_MODEL,
-        "messages":    messages,
-        "tools":       TOOLS,
-        "tool_choice": "auto",
-    }
+    merged_tool_calls: list[dict[str, Any]] = []
+    total_in_tok = 0
+    total_out_tok = 0
+    response: dict[str, Any] = {}
 
-    with httpx.Client(timeout=120) as client:
-        resp = client.post(
-            f"{EMBER_BASE_URL}/chat/completions",
-            headers={
-                "Authorization": f"Bearer {MODEL_API_KEY}",
-                "Content-Type":  "application/json",
-            },
-            json=payload,
+    for turn in range(MAX_TOOL_TURNS):
+        _guard.check()   # raises BudgetExceededError before any HTTP is issued
+        payload = {
+            "model":       EMBER_MODEL,
+            "messages":    messages,
+            "tools":       TOOLS,
+            "tool_choice": "auto",
+        }
+
+        with httpx.Client(timeout=120) as client:
+            resp = client.post(
+                f"{EMBER_BASE_URL}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {MODEL_API_KEY}",
+                    "Content-Type":  "application/json",
+                },
+                json=payload,
+            )
+            resp.raise_for_status()
+            response = resp.json()
+
+        in_tok, out_tok = _extract_usage(response)
+        total_in_tok += in_tok
+        total_out_tok += out_tok
+
+        record_api_call(
+            mode="live",
+            model=response.get("model", EMBER_MODEL),
+            purpose=f"extract:{filename}",
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cost_usd=cost_usd(in_tok, out_tok),
+            prompt_summary=f"{filename} ({len(document_text)} chars) turn {turn + 1}",
+            db_path=db_path,
         )
-        resp.raise_for_status()
-        response = resp.json()
 
-    _save_fixture(filename, response)      # cache for future fixture runs
+        msg = response["choices"][0]["message"]
+        tool_calls = msg.get("tool_calls") or []
+        merged_tool_calls.extend(tool_calls)
 
-    in_tok, out_tok = _extract_usage(response)
-    call_cost = cost_usd(in_tok, out_tok)
+        finish = response["choices"][0].get("finish_reason")
+        if finish != "tool_calls" or not tool_calls:
+            break
 
-    record_api_call(
-        mode="live",
-        model=response.get("model", EMBER_MODEL),
-        purpose=f"extract:{filename}",
-        input_tokens=in_tok,
-        output_tokens=out_tok,
-        cost_usd=call_cost,
-        prompt_summary=f"{filename} ({len(document_text)} chars)",
-        db_path=db_path,
-    )
+        messages.append(msg)
+        for i, tc in enumerate(tool_calls):
+            messages.append({
+                "role":         "tool",
+                "tool_call_id": tc.get("id", f"synth_{turn}_{i}"),
+                "content":      "ok",
+            })
 
-    return response
+    # Merge all turns into one response so downstream harvesting and the saved
+    # fixture see the full tool-call set (fixture replays stay single-turn).
+    merged = copy.deepcopy(response)
+    merged["choices"][0]["message"]["tool_calls"] = merged_tool_calls
+    merged["usage"] = {
+        "prompt_tokens":     total_in_tok,
+        "completion_tokens": total_out_tok,
+        "total_tokens":      total_in_tok + total_out_tok,
+    }
+    _save_fixture(filename, merged)      # cache for future fixture runs
+
+    return merged

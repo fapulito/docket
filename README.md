@@ -43,7 +43,7 @@ All tests run in fixture mode ($0 spend).
 |---|---|---|
 | `DOCKET_MODE` | `fixture` | `fixture` or `live` |
 | `MODEL_API_KEY` | — | Meta Model API key |
-| `EMBER_MODEL` | `meta-llama/Llama-4-Scout-17B-16E-Instruct` | Confirm at dev.meta.ai |
+| `EMBER_MODEL` | `muse-ember-1.0` | Confirmed via `GET /v1/models`, Session 2 |
 | `EMBER_BASE_URL` | `https://api.meta.ai/v1` | API base URL |
 | `EMBER_PRICE_IN_PER_MTOK` | `0.18` | Input price per million tokens (USD) |
 | `EMBER_PRICE_OUT_PER_MTOK` | `0.60` | Output price per million tokens (USD) |

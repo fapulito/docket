@@ -20,9 +20,11 @@ live cost meter proving the whole run cost less than a postage stamp.
 3. **Verify (code, not vibes)** — deterministic Python validates everything:
    - `source_quote` must be a verbatim substring of the source, or the row is
      rejected and logged. No quote, no row.
-   - Dates are strictly parsed; anything unparseable — recurring phrases,
-     windows needing arithmetic — lands as `needs_review` with the raw string
-     preserved. The pipeline never guesses a date.
+   - Dates are strictly parsed; relative phrases (`within N days of` /
+     `N days after|before` a stated anchor date) are computed deterministically
+     in code with an auditable derivation. Anything else unparseable —
+     recurring phrases, anchorless windows — lands as `needs_review` with the
+     raw string preserved. The pipeline never guesses a date.
 4. **Render** — deadline ledger sorted by due date with overdue highlighting;
    click any row to see its quote in document context; header cost meter shows
    tokens, spend, per-doc unit cost, and call count; one-click `trace.jsonl`
@@ -34,22 +36,24 @@ The bottleneck on real-world AI products isn't model quality — it's trust and
 unit economics. Docket answers both structurally: every output is checkable
 against its source sentence, and every cent is accounted for in an append-only
 trace that doubles as the audit trail. The full 5-document corpus processes for
-~$0.02 with 100% ground-truth recall.
+~$0.02 per run (100% fixture recall; live recall varies with model
+extraction — every miss logged, zero wrong dates stored).
 
 ## The $10 story
 
 Total event budget: ≤ $10 of Ember through the Meta Model API. Enforcement is
 in code, not discipline: `BudgetGuard` refuses live calls once cumulative live
 spend reaches $8.00, and fixture mode (recorded responses, $0) covers all
-development and all 138 tests. Spend to date: ≈ $0.06 across all live
+development and all 154 tests. Spend to date: $0.0808 across all live
 checkpoints (see `trace.jsonl`, exported verbatim with this submission).
 
 ## Proof
 
 `score.py` vs `corpus/*.ground_truth.json`: fixture run 12/12 recall, 10/11
-parsed dates, 0 quoteless rows; final live run 12/12 recall, 9/11 parsed, 0
-quoteless — both parsed-misses being correct `needs_review` routings (a
-recurring phrase and an arithmetic-requiring window) rather than errors.
+parsed dates, 0 quoteless rows; final pre-committed live run 9/12 recall, 8/9
+parsed, 0 quoteless — misses from model-side variance (two obligations not
+extracted, one fabricated quote correctly rejected), with zero wrong dates
+stored in any run.
 
 ## Links
 

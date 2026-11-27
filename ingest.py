@@ -7,7 +7,8 @@ validates tool-call results, and writes to SQLite.
 
 import json
 import re
-from datetime import date, datetime, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from email import message_from_bytes
 from pathlib import Path
 from typing import Any
@@ -99,22 +100,109 @@ def _strip_qualifier(s: str) -> str:
     return s
 
 
+def _parse_strict(s: str) -> date | None:
+    """Try every supported format against the whole string; None if no match."""
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+@dataclass
+class ResolvedDate:
+    """A parsed date plus its derivation (None for literal dates)."""
+    date: date
+    basis: str | None = None
+
+
+# Anchor shapes for relative phrases — mirrors _DATE_FORMATS (month-first,
+# day-first, numeric, ISO). Candidates still go through _parse_strict.
+_MONTHS = (
+    "January|February|March|April|May|June|July|August|September|October|"
+    "November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
+)
+_ANCHOR_RES = [
+    re.compile(rf"\b(?:{_MONTHS})\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\b"),
+    re.compile(rf"\b\d{{1,2}}\s+(?:{_MONTHS})\s+\d{{4}}\b"),
+    re.compile(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{4}\b"),
+    re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b"),
+]
+
+# Relative patterns: (regex, sign). Fullmatch only — the whole cleaned string
+# must be "N days after|before <rest>" or "within N days of <rest>".
+_RELATIVE_RES = [
+    (re.compile(r"within\s+(\d+)\s+days?\s+of\s+(.+)", re.IGNORECASE), +1),
+    (re.compile(r"(\d+)\s+days?\s+after\s+(.+)", re.IGNORECASE), +1),
+    (re.compile(r"(\d+)\s+days?\s+before\s+(.+)", re.IGNORECASE), -1),
+]
+
+
+def _find_anchor(text: str) -> date | None:
+    """Return the first strictly-parseable date in text, or None."""
+    candidates: list[tuple[int, str]] = []
+    for rx in _ANCHOR_RES:
+        for m in rx.finditer(text):
+            candidates.append((m.start(), m.group(0)))
+    candidates.sort()
+    for _, cand in candidates:
+        found = _parse_strict(cand)
+        if found is not None:
+            return found
+    return None
+
+
+def _clean(raw: str) -> str:
+    # Collapse all whitespace (the model copies source line-breaks into raws).
+    return _strip_ordinal(_strip_qualifier(" ".join(raw.split())))
+
+
+def resolve_date(raw: str) -> ResolvedDate | None:
+    """
+    Parse a raw date string, resolving relative phrases in code.
+
+    Literal dates return ResolvedDate(date, basis=None). Relative phrases
+    ("within N days of <anchor>", "N days after|before <anchor>") return
+    anchor +/- N days with basis "computed: <anchor ISO> +/- N days".
+    Returns None when nothing strictly resolves — the row stays needs_review.
+    The model extracts; code computes — never the reverse.
+    """
+    if not raw:
+        return None
+    cleaned = _clean(raw)
+    if not cleaned:
+        return None
+    strict = _parse_strict(cleaned)
+    if strict is not None:
+        return ResolvedDate(date=strict)
+    for rx, sign in _RELATIVE_RES:
+        m = rx.fullmatch(cleaned)
+        if not m:
+            continue
+        anchor = _find_anchor(m.group(2))
+        if anchor is None:
+            return None   # pattern matched but no parseable anchor: refuse
+        op = "+" if sign > 0 else "-"
+        try:
+            computed = anchor + timedelta(days=sign * int(m.group(1)))
+        except (OverflowError, ValueError):
+            return None
+        return ResolvedDate(
+            date=computed,
+            basis=f"computed: {anchor.isoformat()} {op} {int(m.group(1))} days",
+        )
+    return None
+
+
 def parse_date(raw: str) -> date | None:
     """
     Try to parse a raw date string into a Python date.
     Returns None if no supported format matches.
     The model extracts; code parses — never the reverse.
     """
-    if not raw:
-        return None
-    # Collapse all whitespace (the model copies source line-breaks into raws).
-    cleaned = _strip_ordinal(_strip_qualifier(" ".join(raw.split())))
-    for fmt in _DATE_FORMATS:
-        try:
-            return datetime.strptime(cleaned, fmt).date()
-        except ValueError:
-            continue
-    return None
+    resolved = resolve_date(raw)
+    return resolved.date if resolved is not None else None
 
 
 # ── tool-call dispatch ───────────────────────────────────────────────────────
@@ -187,7 +275,8 @@ def ingest_document(path: Path, db_path: Path = DB_PATH) -> int:
     with get_db(db_path) as conn:
         for ob in obligations:
             due_raw  = ob.get("due_date_text", "")
-            due_date = parse_date(due_raw)
+            resolved = resolve_date(due_raw)
+            due_date = resolved.date if resolved is not None else None
             status   = "ok" if due_date is not None else "needs_review"
 
             conn.execute(
@@ -210,9 +299,16 @@ def ingest_document(path: Path, db_path: Path = DB_PATH) -> int:
                     status,
                 ),
             )
+            if resolved is not None and resolved.basis is not None:
+                print(f"[COMPUTED] doc_id={doc_id} title={ob.get('title')} "
+                      f"{resolved.basis} -> {due_date.isoformat()}")
 
         # Update document row with summary + status.
-        doc_date = parse_date(doc_date_raw) if doc_date_raw else None
+        doc_resolved = resolve_date(doc_date_raw) if doc_date_raw else None
+        doc_date = doc_resolved.date if doc_resolved is not None else None
+        if doc_resolved is not None and doc_resolved.basis is not None:
+            print(f"[COMPUTED] doc_id={doc_id} title=(doc_date) "
+                  f"{doc_resolved.basis} -> {doc_date.isoformat()}")
         conn.execute(
             """
             UPDATE documents

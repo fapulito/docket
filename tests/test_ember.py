@@ -165,6 +165,52 @@ class TestNeedsReview:
         assert "5th of the month" in raws
 
 
+# ── computed dates (Session 5: resolver output stored ok + logged) ───────────────
+
+class TestComputedDates:
+    def test_arithmetic_raw_stored_ok_with_derivation_logged(
+        self, tmp_db, tmp_path, monkeypatch, capsys
+    ):
+        """'within 21 days of …, January 31, 2028' → 2028-02-21, status ok."""
+        doc = tmp_path / "arith.txt"
+        doc.write_text(
+            "Deposit back within 21 days of the lease end date, January 31, 2028.",
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            ingest, "call_ember",
+            lambda **kw: {
+                "model": "test",
+                "choices": [{
+                    "message": {"tool_calls": [
+                        {"function": {"name": "record_document_summary",
+                                      "arguments": json.dumps(
+                                          {"summary": "s", "doc_type": "other"})}},
+                        {"function": {"name": "record_obligation",
+                                      "arguments": json.dumps({
+                                          "title": "Deposit return",
+                                          "due_date_text": "within 21 days of the "
+                                                           "lease end date, "
+                                                           "January 31, 2028",
+                                          "action_required": "wait",
+                                          "source_quote": "within 21 days of the lease "
+                                                          "end date, January 31, 2028"})}},
+                    ]}}],
+            },
+        )
+        ingest_document(doc, db_path=tmp_db)
+        with get_db(tmp_db) as conn:
+            row = conn.execute("SELECT due_date, due_date_raw, status "
+                               "FROM obligations").fetchone()
+        assert row["due_date"] == "2028-02-21"
+        assert row["status"] == "ok"
+        assert row["due_date_raw"] == ("within 21 days of the lease end date, "
+                                       "January 31, 2028")
+        out = capsys.readouterr().out
+        assert "[COMPUTED]" in out
+        assert "computed: 2028-01-31 + 21 days" in out
+
+
 # ── multi-turn tool loop (live path, httpx mocked — $0) ──────────────────────────
 
 def _turn(*, tool_calls, finish_reason, in_tok=10, out_tok=20):

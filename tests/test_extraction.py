@@ -19,7 +19,7 @@ os.environ.setdefault("DOCKET_MODE", "fixture")
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from ingest import extract_text, parse_date
+from ingest import extract_text, parse_date, resolve_date
 
 CORPUS_DIR = Path(__file__).parent.parent / "corpus"
 
@@ -205,9 +205,10 @@ class TestParseDate:
     def test_collapses_internal_whitespace(self):
         assert parse_date("  March  15,   2027  ").isoformat() == "2027-03-15"
 
-    def test_within_days_still_unparseable(self):
-        """'within 21 days of X' needs arithmetic — must stay None, not X."""
-        assert parse_date("within 21 days of the lease end date, January 31, 2028") is None
+    def test_within_days_of_anchor_resolves(self):
+        """SESSION 5 PIN FLIP (was test_within_days_still_unparseable): code now
+        computes anchor + N days deterministically. 2028-01-31 + 21 = 2028-02-21."""
+        assert parse_date("within 21 days of the lease end date, January 31, 2028").isoformat() == "2028-02-21"
 
     def test_business_days_window_still_unparseable(self):
         assert parse_date("within 5 business days of this notice, dated January 28, 2027") is None
@@ -224,8 +225,10 @@ class TestParseDate:
         """'1st of each month' has no year — must return None, not raise."""
         assert parse_date("1st of each month") is None
 
-    def test_relative_phrase_returns_none(self):
-        assert parse_date("14 days before the hearing date of March 15, 2027") is None
+    def test_relative_before_anchor_resolves(self):
+        """SESSION 5 PIN FLIP (was test_relative_phrase_returns_none): code now
+        computes anchor - N days deterministically. 2027-03-15 - 14 = 2027-03-01."""
+        assert parse_date("14 days before the hearing date of March 15, 2027").isoformat() == "2027-03-01"
 
     def test_garbage_returns_none(self):
         assert parse_date("not a date at all") is None
@@ -235,3 +238,75 @@ class TestParseDate:
 
     def test_whitespace_only_returns_none(self):
         assert parse_date("   ") is None
+
+
+# ── resolve_date (Session 5: deterministic relative-date resolver) ─────────────
+
+class TestResolveDate:
+    # ── pattern families ─────────────────────────────────────────────────────
+
+    def test_within_n_days_of(self):
+        r = resolve_date("within 21 days of the lease end date, January 31, 2028")
+        assert r.date.isoformat() == "2028-02-21"
+
+    def test_n_days_after(self):
+        r = resolve_date("10 days after January 5, 2027")
+        assert r.date.isoformat() == "2027-01-15"
+
+    def test_n_days_before(self):
+        r = resolve_date("3 days before April 10, 2027")
+        assert r.date.isoformat() == "2027-04-07"
+
+    def test_singular_day(self):
+        r = resolve_date("1 day after January 1, 2027")
+        assert r.date.isoformat() == "2027-01-02"
+
+    def test_qualifier_still_applied_first(self):
+        r = resolve_date("by 14 days before March 15, 2027")
+        assert r.date.isoformat() == "2027-03-01"
+
+    def test_iso_anchor(self):
+        r = resolve_date("within 7 days of 2027-02-01")
+        assert r.date.isoformat() == "2027-02-08"
+
+    def test_literal_has_no_derivation(self):
+        r = resolve_date("March 31, 2027")
+        assert r.date.isoformat() == "2027-03-31"
+        assert r.basis is None
+
+    def test_parse_date_still_returns_plain_date(self):
+        d = parse_date("within 7 days of 2027-02-01")
+        assert type(d).__name__ == "date"
+        assert d.isoformat() == "2027-02-08"
+
+    # ── derivation note ──────────────────────────────────────────────────────
+
+    def test_derivation_note_plus(self):
+        r = resolve_date("within 21 days of the lease end date, January 31, 2028")
+        assert r.basis == "computed: 2028-01-31 + 21 days"
+
+    def test_derivation_note_minus(self):
+        r = resolve_date("14 days before the hearing date of March 15, 2027")
+        assert r.basis == "computed: 2027-03-15 - 14 days"
+
+    # ── refusals ─────────────────────────────────────────────────────────────
+
+    def test_no_anchor_returns_none(self):
+        assert resolve_date("within 5 days of receipt") is None
+        assert resolve_date("10 days after the closing") is None
+
+    def test_bad_anchor_returns_none(self):
+        assert resolve_date("within 5 days of next Tuesday") is None
+        assert resolve_date("3 days before the end of time") is None
+
+    def test_business_days_still_refused(self):
+        assert resolve_date("within 5 business days of January 28, 2027") is None
+
+    def test_recurring_still_refused(self):
+        assert resolve_date("1st of each month") is None
+        assert resolve_date("the 5th of the month") is None
+        assert resolve_date("the 1st of each month") is None
+
+    def test_empty_returns_none(self):
+        assert resolve_date("") is None
+        assert resolve_date(None) is None  # type: ignore[arg-type]

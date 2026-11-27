@@ -111,11 +111,15 @@ trace anytime from the UI (**Export trace**) or `GET /api/trace/export`.
 | Run | Recall | Parsed | Quoteless | Cost |
 |---|---|---|---|---|
 | 🎞️ Fixture | 12/12 (100%) | 10/11 (90.9%) | 0 | $0 |
-| 🔴 Live run 3 | 12/12 (100%) | 9/11 (81.8%) | 0 | $0.0184 |
+| 🔴 Live run 3 (S4) | 12/12 (100%) | 9/11 (81.8%) | 0 | $0.0184 |
+| 🔴 Live run 4 (S5, pre-committed) | 9/12 (75.0%) | 8/9 (88.9%) | 0 | $0.0194 |
 
-Both live parsed-misses are correct `needs_review` outcomes, not errors: a
-recurring phrase ("the 1st of each month", no year exists to parse) and a
-window requiring date arithmetic ("within 21 days of …"). The pipeline refuses
+Session 5 added a deterministic relative-date resolver (`within N days of` /
+`N days after|before <anchor>`, computed in code with an auditable
+derivation), but run 4's misses are model-side variance, not parse failures:
+two obligations not extracted and one fabricated quote correctly rejected by
+the verifier. Zero wrong dates stored in any run; quoteless rows 0 throughout.
+Total event live spend: $0.0808. The pipeline refuses
 to guess dates — **that refusal is the design**, and the raw strings are preserved
 in the ledger for review.
 

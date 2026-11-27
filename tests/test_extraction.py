@@ -181,6 +181,37 @@ class TestParseDate:
     def test_corpus_benefits_recert(self):
         assert parse_date("March 31, 2027").isoformat() == "2027-03-31"
 
+    # ── leading qualifiers (Session 4: live model writes "by March 31, 2027") ──
+
+    def test_leading_by(self):
+        assert parse_date("by March 31, 2027").isoformat() == "2027-03-31"
+
+    def test_leading_no_later_than(self):
+        assert parse_date("no later than February 28, 2027").isoformat() == "2027-02-28"
+
+    def test_leading_on(self):
+        assert parse_date("on January 15, 2027").isoformat() == "2027-01-15"
+
+    def test_leading_due_on(self):
+        assert parse_date("due on April 30, 2027").isoformat() == "2027-04-30"
+
+    def test_qualifier_case_insensitive(self):
+        assert parse_date("By March 31, 2027").isoformat() == "2027-03-31"
+
+    def test_newline_between_qualifier_and_date(self):
+        """Live model copies source line-breaks: 'on or before\\nFebruary 12, 2027'."""
+        assert parse_date("on or before\nFebruary 12, 2027").isoformat() == "2027-02-12"
+
+    def test_collapses_internal_whitespace(self):
+        assert parse_date("  March  15,   2027  ").isoformat() == "2027-03-15"
+
+    def test_within_days_still_unparseable(self):
+        """'within 21 days of X' needs arithmetic — must stay None, not X."""
+        assert parse_date("within 21 days of the lease end date, January 31, 2028") is None
+
+    def test_business_days_window_still_unparseable(self):
+        assert parse_date("within 5 business days of this notice, dated January 28, 2027") is None
+
     # ── unparseable → None (routes to needs_review) ───────────────────────────
 
     def test_empty_string_returns_none(self):

@@ -77,9 +77,26 @@ _DATE_FORMATS = [
 
 _ORDINAL_RE = re.compile(r"(\d+)(st|nd|rd|th)")
 
+# Leading prepositions the live model emits ("by March 31, 2027").
+# Stripped only when the ENTIRE remainder strictly parses — phrases that need
+# arithmetic ("within 21 days of X", "14 days before X") never match.
+# Longest first so "on or before" wins over "on".
+_LEADING_QUALIFIERS = (
+    "on or before", "no later than", "due on", "due by",
+    "by", "on", "before", "due",
+)
+
 
 def _strip_ordinal(s: str) -> str:
     return _ORDINAL_RE.sub(r"\1", s)
+
+
+def _strip_qualifier(s: str) -> str:
+    low = s.lower()
+    for q in _LEADING_QUALIFIERS:
+        if low.startswith(q + " "):
+            return s[len(q) + 1:]
+    return s
 
 
 def parse_date(raw: str) -> date | None:
@@ -90,7 +107,8 @@ def parse_date(raw: str) -> date | None:
     """
     if not raw:
         return None
-    cleaned = _strip_ordinal(raw.strip())
+    # Collapse all whitespace (the model copies source line-breaks into raws).
+    cleaned = _strip_ordinal(_strip_qualifier(" ".join(raw.split())))
     for fmt in _DATE_FORMATS:
         try:
             return datetime.strptime(cleaned, fmt).date()

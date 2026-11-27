@@ -5,13 +5,14 @@ Run:  uvicorn main:app --reload
 
 import shutil
 import tempfile
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from config import BASE_DIR, DB_PATH, INBOX_DIR
+from config import BASE_DIR, DB_PATH, INBOX_DIR, TRACE_PATH
 from db import get_db, init_db
 from ingest import ingest_document
 from trace import cost_summary
@@ -73,6 +74,7 @@ def api_ingest_path(payload: dict):
 @app.get("/api/obligations")
 def api_obligations():
     """Return all obligations sorted by due_date (NULLs last), with document info."""
+    today = date.today().isoformat()   # ISO-8601 strings compare chronologically
     with get_db(DB_PATH) as conn:
         rows = conn.execute(
             """
@@ -88,7 +90,12 @@ def api_obligations():
                 o.due_date ASC
             """
         ).fetchall()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        row = dict(r)
+        row["overdue"] = row["due_date"] is not None and row["due_date"] < today
+        result.append(row)
+    return result
 
 
 @app.get("/api/documents")
@@ -102,10 +109,34 @@ def api_documents():
     return [dict(r) for r in rows]
 
 
+@app.get("/api/documents/{doc_id}")
+def api_document(doc_id: int):
+    """Return one document including raw_text (for quote-in-context view)."""
+    with get_db(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT * FROM documents WHERE id = ?", (doc_id,)
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Document not found: {doc_id}")
+    return dict(row)
+
+
 @app.get("/api/cost")
 def api_cost():
     """Return the cost-meter summary for the UI header."""
     return cost_summary(DB_PATH)
+
+
+@app.get("/api/trace/export")
+def api_trace_export():
+    """Download the append-only prompt/token trace."""
+    if not TRACE_PATH.exists():
+        raise HTTPException(status_code=404, detail="No trace recorded yet")
+    return FileResponse(
+        str(TRACE_PATH),
+        filename="trace.jsonl",
+        media_type="application/x-ndjson",
+    )
 
 
 @app.delete("/api/documents/{doc_id}")

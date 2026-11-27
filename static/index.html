@@ -138,6 +138,8 @@
     color: #57606a;
   }
   .quote-btn:hover { background: #f7f8fa; }
+  tbody tr { cursor: pointer; }
+  blockquote mark { background: #fff8c5; padding: 0 1px; }
 
   /* ── modal ───────────────────────────────────────────────────────── */
   .modal-overlay {
@@ -202,6 +204,7 @@
     <div class="metric"><span class="value" id="cm-total">—</span><span class="label">Total cost</span></div>
     <div class="metric"><span class="value" id="cm-live">—</span><span class="label">Live spend</span></div>
     <div class="metric"><span class="value" id="cm-per-doc">—</span><span class="label">Per-doc cost</span></div>
+    <div class="metric"><span class="value" id="cm-calls">—</span><span class="label">API calls</span></div>
   </div>
 </header>
 
@@ -211,7 +214,8 @@
     <input type="file" id="file-input" accept=".pdf,.eml,.txt,.md">
     <button class="btn" id="upload-btn" onclick="uploadFile()">Ingest</button>
     <span id="upload-status"></span>
-    <button class="btn secondary" onclick="loadLedger()" style="margin-left:auto">↻ Refresh</button>
+    <a class="btn secondary" href="/api/trace/export" download="trace.jsonl" style="margin-left:auto;text-decoration:none">Export trace</a>
+    <button class="btn secondary" onclick="loadLedger()">↻ Refresh</button>
   </div>
 
   <div class="section-header">
@@ -227,13 +231,15 @@
 <div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
   <div class="modal">
     <button class="modal-close" onclick="closeModal()">×</button>
-    <h3>Source quote</h3>
+    <h3 id="modal-title">Source quote</h3>
     <blockquote id="modal-quote"></blockquote>
   </div>
 </div>
 
 <script>
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+let ledgerRows = {};
+const docCache = {};
 
 async function loadCost() {
   try {
@@ -244,6 +250,8 @@ async function loadCost() {
     document.getElementById('cm-live').textContent    = '$' + (d.live_cost_usd   || 0).toFixed(4);
     document.getElementById('cm-per-doc').textContent = d.processed_docs
       ? '$' + (d.per_doc_cost_usd || 0).toFixed(5) : '—';
+    document.getElementById('cm-calls').textContent =
+      (d.total_calls || 0) + ' (' + (d.live_calls || 0) + ' live)';
   } catch(e) {}
 }
 
@@ -263,6 +271,8 @@ async function loadLedger() {
   wrap.innerHTML = '<div class="empty"><span class="spinner"></span> Loading…</div>';
   const r = await fetch('/api/obligations');
   const rows = await r.json();
+  ledgerRows = {};
+  for (const ob of rows) ledgerRows[ob.id] = ob;
   document.getElementById('ledger-meta').textContent =
     rows.length ? `${rows.length} obligation${rows.length>1?'s':''}` : '';
 
@@ -274,7 +284,7 @@ async function loadLedger() {
   const cols = ['Due date','Title','Action required','Counterparty','Amount','Source','Status','Document'];
   let html = `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
   for (const ob of rows) {
-    const overdue = isOverdue(ob.due_date);
+    const overdue = ob.overdue === true || isOverdue(ob.due_date);
     const review  = ob.status === 'needs_review';
     const cls     = overdue ? 'overdue' : review ? 'needs-review' : '';
     const badge   = overdue ? '<span class="badge overdue">overdue</span>'
@@ -284,8 +294,8 @@ async function loadLedger() {
       ? `<span class="due-date">${ob.due_date}</span>`
       : `<span class="due-date">${ob.due_date_raw || '—'}</span>`;
     const quoteBtn = ob.source_quote
-      ? `<button class="quote-btn" onclick="showQuote(${JSON.stringify(ob.source_quote)})">view</button>` : '—';
-    html += `<tr class="${cls}">
+      ? `<button class="quote-btn" onclick="event.stopPropagation();showContextById(${ob.id})">view</button>` : '—';
+    html += `<tr class="${cls}" onclick="showContextById(${ob.id})">
       <td>${dueDisplay}</td>
       <td><strong>${esc(ob.title)}</strong></td>
       <td>${esc(ob.action_required||'')}</td>
@@ -304,9 +314,30 @@ function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
-function showQuote(q) {
-  document.getElementById('modal-quote').textContent = q;
+async function showContextById(id) {
+  const ob = ledgerRows[id];
+  if (!ob || !ob.source_quote) return;
+  let text = '';
+  try {
+    if (!docCache[ob.document_id]) {
+      const r = await fetch('/api/documents/' + ob.document_id);
+      docCache[ob.document_id] = await r.json();
+    }
+    text = docCache[ob.document_id].raw_text || '';
+  } catch(e) {}
+  document.getElementById('modal-title').textContent =
+    'Source quote — ' + (ob.filename || 'document');
+  document.getElementById('modal-quote').innerHTML = contextHtml(text, ob.source_quote);
   document.getElementById('modal-overlay').classList.add('open');
+}
+
+function contextHtml(text, quote) {
+  const i = text.indexOf(quote);
+  if (i < 0) return esc(quote) + ' <em>(quote not found in document text)</em>';
+  const s = Math.max(0, i - 220), e = Math.min(text.length, i + quote.length + 220);
+  return (s > 0 ? '…' : '') + esc(text.slice(s, i))
+    + '<mark>' + esc(quote) + '</mark>'
+    + esc(text.slice(i + quote.length, e)) + (e < text.length ? '…' : '');
 }
 function closeModal(e) {
   if (!e || e.target === document.getElementById('modal-overlay'))

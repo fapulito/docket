@@ -7,8 +7,8 @@
 **Drop a document → Ember extracts the obligations → code validates every date → you get a sorted deadline ledger.**
 
 ![Muse Ember](https://img.shields.io/badge/model-Muse%20Ember%201.0-orange)
-![Tests](https://img.shields.io/badge/tests-138%20passing-brightgreen)
-![Live spend](https://img.shields.io/badge/live%20spend-%240.0615%20of%20%2410%20cap-blue)
+![Tests](https://img.shields.io/badge/tests-166%20passing-brightgreen)
+![Live spend](https://img.shields.io/badge/live%20spend-%242.2107%20of%20%2410%20cap-blue)
 ![Unverified rows](https://img.shields.io/badge/unverified%20rows-0-brightgreen)
 
 🏆 **Muse Ember Micro-Hackathon** · Prize lane: **Scale the Real World**
@@ -69,7 +69,7 @@ Confirm `EMBER_MODEL` and pricing at [dev.meta.ai](https://dev.meta.ai) before a
 pytest tests/ -v
 ```
 
-**138 tests, all in fixture mode — the entire suite runs at $0 spend.**
+**166 tests, all in fixture mode — the entire suite runs at $0 spend.**
 
 ## 🧭 Design principles
 
@@ -85,7 +85,8 @@ pytest tests/ -v
 | Session 2 smoke tests | ≤ $0.25 |
 | Session 4 full corpus | ≤ $1.50 |
 | Demo-day rerun | ≤ $0.50 |
-| Reserve | ≈ $7.75 |
+| Session 6 scale proof (500 docs, actual) | $2.13 |
+| Reserve | ≈ $5.60 |
 
 🛡️ Hard stop enforced in code: `BudgetGuard` refuses live calls once cumulative live spend ≥ $8.00.
 
@@ -119,9 +120,24 @@ Session 5 added a deterministic relative-date resolver (`within N days of` /
 derivation), but run 4's misses are model-side variance, not parse failures:
 two obligations not extracted and one fabricated quote correctly rejected by
 the verifier. Zero wrong dates stored in any run; quoteless rows 0 throughout.
-Total event live spend: $0.0808. The pipeline refuses
+Total event live spend: $2.2107 (see Scale proof below). The pipeline refuses
 to guess dates — **that refusal is the design**, and the raw strings are preserved
 in the ledger for review.
+
+## 📈 Scale proof (Session 6)
+
+The unchanged pipeline processed 500 real Federal Register documents live —
+see [SCALE.md](SCALE.md) for the corpus manifest, per-tranche run table, and
+the every-10th-document hand-check sample:
+
+**500 public documents processed live for $2.1298 total ($0.0043 per
+document); zero unverified rows; stored dates matched the Federal Register's
+own structured date fields in 95.4% of documents that carry them.**
+
+645 obligations stored (19.5% needs_review, all by-design refusals), 32
+hallucinated quotes rejected by the verifier across 24 documents, 0 failures.
+No recall is claimed for this corpus (no complete ground truth); the
+5-document corpus above remains the recall proof.
 
 ## ⚙️ Configuration
 
@@ -147,6 +163,11 @@ tools.py         — Ember tool schemas (record_document_summary, record_obligat
 ember.py         — API client with fixture replay + multi-turn tool loop
 ingest.py        — text extraction, date parsing, obligation pipeline
 score.py         — ground-truth scorer for proof runs
+scale_fetch.py   — Federal Register manifest builder + corpus fetcher
+scale_run.py     — resumable batch runner (tranches of 50, $4 run gate)
+scale_score.py   — date-match scorer + every-10th hand-check sample
+scale_manifest.json — reproducible 500-document corpus manifest
+SCALE.md         — scale proof report (cost per doc, date-match rate)
 main.py          — FastAPI app + API routes
 static/          — single-page UI (cost meter + deadline ledger)
 corpus/          — synthetic fixture documents + ground_truth.json

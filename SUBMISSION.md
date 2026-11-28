@@ -44,7 +44,7 @@ extraction — every miss logged, zero wrong dates stored).
 Total event budget: ≤ $10 of Ember through the Meta Model API. Enforcement is
 in code, not discipline: `BudgetGuard` refuses live calls once cumulative live
 spend reaches $8.00, and fixture mode (recorded responses, $0) covers all
-development and all 154 tests. Spend to date: $0.0808 across all live
+development and all 166 tests. Spend to date: $2.2107 across all live
 checkpoints (see `trace.jsonl`, exported verbatim with this submission).
 
 ## Proof
@@ -54,6 +54,11 @@ parsed dates, 0 quoteless rows; final pre-committed live run 9/12 recall, 8/9
 parsed, 0 quoteless — misses from model-side variance (two obligations not
 extracted, one fabricated quote correctly rejected), with zero wrong dates
 stored in any run.
+
+At scale (Session 6, unchanged pipeline): 500 public documents processed live
+for $2.1298 total ($0.0043 per document); zero unverified rows; stored dates
+matched the Federal Register's own structured date fields in 95.4% of
+documents that carry them (see `SCALE.md`).
 
 ## Links
 

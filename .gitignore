@@ -3,6 +3,14 @@ docket.db
 trace.jsonl
 inbox/
 
+# Session 6 scale proof: raw corpus texts, batch DB, runner state.
+# Committed instead: scale_manifest.json + scale_fetch.py (reproducible).
+scale_corpus/
+scale.db
+scale.db-shm
+scale.db-wal
+scale_progress.json
+
 # Python
 __pycache__/
 *.py[cod]

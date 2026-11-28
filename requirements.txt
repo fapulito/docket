@@ -3,3 +3,4 @@ uvicorn[standard]
 httpx
 pypdf
 pytest
+python-multipart
